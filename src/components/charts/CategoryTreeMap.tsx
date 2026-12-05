@@ -32,7 +32,7 @@ export default function CategoryTreeMap({ sortedCategoryExpenses }: Props) {
           fill={color.theme.dark}
         >
           <Tooltip
-            formatter={(val: number | undefined) => formatNumber(val ?? 0, {})}
+            formatter={(val) => formatNumber(Number(val ?? 0), {})}
           />
         </Treemap>
       </ResponsiveContainer>

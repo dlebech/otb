@@ -34,7 +34,7 @@ export default function AmountSumBar({ transactions }: Props) {
         <BarChart data={data}>
           <XAxis dataKey="key" />
           <YAxis />
-          <Tooltip formatter={(v: number | undefined) => formatNumber(v ?? 0, {})} />
+          <Tooltip formatter={(v) => formatNumber(Number(v ?? 0), {})} />
           <Bar
             type="monotone"
             dataKey="value"
