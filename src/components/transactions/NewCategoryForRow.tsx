@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Category } from '../../types/redux';
 import Modal from '../shared/Modal';
 
@@ -22,10 +22,13 @@ export default function NewCategoryForRow({
   const [name, setName] = useState(categoryName);
   const [parent, setParent] = useState('');
 
-  // Update name state when categoryName prop changes
-  useEffect(() => {
+  // Reset the name when the categoryName prop changes (adjusting state during
+  // render rather than in an effect).
+  const [prevCategoryName, setPrevCategoryName] = useState(categoryName);
+  if (categoryName !== prevCategoryName) {
+    setPrevCategoryName(categoryName);
     setName(categoryName);
-  }, [categoryName]);
+  }
 
   const handleParentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setParent(e.target.value);

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { type AppDispatch } from '../types/redux';
 import { useRouter } from 'next/navigation';
@@ -18,7 +18,11 @@ interface TransactionAddError {
 export default function TransactionAdd() {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
-  const [errors, setErrors] = useState<TransactionAddError[]>([]);
+  // Errors from reading or parsing the uploaded file.
+  const [uploadErrors, setUploadErrors] = useState<TransactionAddError[]>([]);
+  // Set when saving is attempted before any data is loaded, so validation
+  // errors show even without transactions.
+  const [saveAttempted, setSaveAttempted] = useState(false);
 
   const {
     rawTransactions,
@@ -43,7 +47,7 @@ export default function TransactionAdd() {
     [rawTransactions, skipRows]
   );
 
-  const validateForm = useCallback(() => {
+  const validationErrors = useMemo(() => {
     const newErrors: TransactionAddError[] = [];
 
     const specTypes = new Set(columnSpec.map((s: { type: string }) => s.type));
@@ -106,22 +110,23 @@ export default function TransactionAdd() {
       });
     }
 
-    setErrors(newErrors);
-    return newErrors.length === 0;
+    return newErrors;
   }, [columnSpec, transactions, dateFormat, account]);
 
-  // Re-validate whenever relevant state changes, but only after data is loaded.
-  useEffect(() => {
-    if (transactions.length > 0) {
-      validateForm();
-    }
-  }, [validateForm]);
+  // Upload errors win; validation errors show once data is loaded, or after a
+  // save attempt.
+  const errors = uploadErrors.length > 0
+    ? uploadErrors
+    : (transactions.length > 0 || saveAttempted) ? validationErrors : [];
 
   const handleSave = useCallback(() => {
-    if (!validateForm()) return;
+    if (validationErrors.length > 0) {
+      setSaveAttempted(true);
+      return;
+    }
     dispatch(actions.importSaveTransactions());
     router.push('/transactions');
-  }, [validateForm, dispatch, router]);
+  }, [validationErrors, dispatch, router]);
 
   const handleCsv = useCallback(async (fileOrString: File | string) => {
     const [encodingResult, Papa] = await Promise.all([
@@ -184,14 +189,15 @@ export default function TransactionAdd() {
       }
 
       await handleCsv(file);
-      setErrors([]);
+      setUploadErrors([]);
+      setSaveAttempted(false);
     } catch (err) {
       dispatch(actions.importParseTransactionsEnd([]));
       const newErrors = Array.isArray(err) ? err : [{
         type: 'upload',
         message: 'Could not parse the transactions file'
       }];
-      setErrors(newErrors);
+      setUploadErrors(newErrors);
     }
   }, [dispatch, sheetToCsv, handleCsv]);
 
@@ -210,7 +216,8 @@ export default function TransactionAdd() {
   }, [dispatch]);
 
   const handleCancel = useCallback(() => {
-    setErrors([]);
+    setUploadErrors([]);
+    setSaveAttempted(false);
     return dispatch(actions.importCancelTransactions());
   }, [dispatch]);
 
