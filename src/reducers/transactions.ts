@@ -313,29 +313,29 @@ const transactionsReducer = (state = initialTransactions, action: AnyAction): Tr
         }
       });
     case actions.GROUP_TRANSACTIONS:
-      if (action.transactionIds.length <= 1) return state;
+      const transactionSet = new Set<string>(action.transactionIds);
+      if (transactionSet.size < 2) return state;
 
-      if (!state.groups) {
-        state = update(state, {
-          groups: {
-            $set: {}
-          }
-        });
+      const groups: Record<string, TransactionGroup> = state.groups || {};
+      let groupToExtend: string | undefined;
+      for (const id of Object.keys(groups)) {
+        const { primaryId, linkedIds } = groups[id];
+        let selectedCount = transactionSet.has(primaryId) ? 1 : 0;
+        for (const linkedId of linkedIds) {
+          if (transactionSet.has(linkedId)) selectedCount++;
+        }
+        if (selectedCount === 0) continue;
+
+        // Only extend one complete group with previously ungrouped transactions.
+        if (groupToExtend !== undefined || selectedCount !== linkedIds.length + 1) return state;
+        if (selectedCount === transactionSet.size) return state;
+        groupToExtend = id;
       }
 
-      const transactionSet = new Set(action.transactionIds);
-      const hasGroupOverlap = Object
-        .keys(state.groups || {})
-        .map(key => key.split('_')) // An array of arrays
-        .reduce((prev, cur) => {    // A flattened array
-          return [...prev, ...cur];
-        }, [] as string[])
-        .find(transactionId => transactionSet.has(transactionId));
+      const selectedTransactions = state.data.filter(t => transactionSet.has(t.id));
+      if (selectedTransactions.length !== transactionSet.size) return state;
 
-      if (hasGroupOverlap) return state;
-
-      const orderedTransactionIds = ([] as Transaction[])
-        .concat(state.data.filter(t => transactionSet.has(t.id)))
+      const orderedTransactionIds = selectedTransactions
         .sort((a, b) => a.date.localeCompare(b.date))
         .map(t => t.id);
 
@@ -348,13 +348,10 @@ const transactionsReducer = (state = initialTransactions, action: AnyAction): Tr
         linkedIds: orderedTransactionIds.slice(1)
       };
 
-      return update(state, {
-        groups: {
-          [groupId]: {
-            $set: group
-          }
-        }
-      });
+      const nextGroups = { ...groups };
+      if (groupToExtend !== undefined) delete nextGroups[groupToExtend];
+      nextGroups[groupId] = group;
+      return update(state, { groups: { $set: nextGroups } });
     case actions.DELETE_TRANSACTION_GROUP:
       return update(state, {
         groups: {

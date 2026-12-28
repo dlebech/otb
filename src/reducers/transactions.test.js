@@ -594,6 +594,49 @@ describe('Transaction grouping', () => {
     });
   });
 
+  describe('extending an existing group', () => {
+    const transactions = {
+      version: 1,
+      data: [
+        { id: 'a', date: '2018-01-03' },
+        { id: 'b', date: '2018-01-02' },
+        { id: 'c', date: '2018-01-01' },
+        { id: 'd', date: '2018-01-04' },
+        { id: 'e', date: '2018-01-05' }
+      ],
+      groups: {
+        a_b: { primaryId: 'b', linkedIds: ['a'] },
+        d_e: { primaryId: 'd', linkedIds: ['e'] }
+      }
+    };
+
+    it('replaces the full group and allows ungrouping by the new ID', () => {
+      const state = reducers({ transactions }, actions.groupTransactions(['b', 'c', 'a']));
+
+      expect(state.transactions.groups).toEqual({
+        a_b_c: { primaryId: 'c', linkedIds: ['b', 'a'] },
+        d_e: transactions.groups.d_e
+      });
+      expect(transactions.groups.a_b).toEqual({ primaryId: 'b', linkedIds: ['a'] });
+
+      const ungrouped = reducers(state, actions.deleteTransactionGroup('a_b_c'));
+      expect(ungrouped.transactions.groups).toEqual({ d_e: transactions.groups.d_e });
+      expect(ungrouped.transactions.data).toBe(transactions.data);
+    });
+
+    it.each([
+      ['only the primary transaction', ['b', 'c']],
+      ['only a linked transaction', ['a', 'c']],
+      ['the same group', ['b', 'a']],
+      ['part of a second group', ['a', 'b', 'd']],
+      ['two complete groups', ['a', 'b', 'd', 'e']],
+      ['a missing transaction', ['a', 'b', 'missing']]
+    ])('leaves the groups unchanged when selecting %s', (_, ids) => {
+      const state = reducers({ transactions }, actions.groupTransactions(ids));
+      expect(state.transactions).toBe(transactions);
+    });
+  });
+
   it('should delete a group', () => {
     const state = reducers({
       transactions: {
