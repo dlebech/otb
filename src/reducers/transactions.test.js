@@ -340,6 +340,37 @@ describe('import', () => {
     });
   });
 
+  it.each([
+    ['checking', 'savings', ['checking', 'savings']],
+    ['checking', 'checking', ['checking']],
+    [undefined, 'checking', [undefined, 'checking']],
+    [undefined, '', [undefined]]
+  ])('compares duplicates within accounts (%p then %p)', (first, second, expected) => {
+    const importRow = (state, account) => reducers({
+      ...state,
+      transactions: {
+        ...state.transactions,
+        import: {
+          account,
+          data: [['06/04/2018', 'test row', 123, 123]],
+          skipRows: 0,
+          skipDuplicates: true,
+          columnSpec: [
+            { type: 'date' },
+            { type: 'description' },
+            { type: 'amount' },
+            { type: 'total' }
+          ],
+          dateFormat: 'DD-MM-YYYY'
+        }
+      }
+    }, actions.importSaveTransactions());
+
+    const initial = reducers({}, { type: 'NOOP' });
+    const state = importRow(importRow(initial, first), second);
+    expect(state.transactions.data.map(t => t.account)).toEqual(expected);
+  });
+
   it('should skip duplicate rows', () => {
     const state = reducers({
       transactions: {

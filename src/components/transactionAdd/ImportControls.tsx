@@ -76,8 +76,8 @@ export default function ImportControls({
             className="small-tip"
           >
             If enabled, imported transactions will be skipped if they match
-            an existing transaction with exactly the same date, description,
-            amount and total.
+            an existing transaction in the same account with exactly the same
+            date, description, amount and total.
           </Tooltip>
         </div>
       </div>

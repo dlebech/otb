@@ -38,15 +38,17 @@ const mapImportToTransactions = (transactionsImport: TransactionImport, existing
   const amountIndex = transactionsImport.columnSpec.findIndex(spec => spec.type === 'amount');
   const totalIndex = transactionsImport.columnSpec.findIndex(spec => spec.type === 'total');
 
-  // If the import is set to skip duplicates make a set of strings with the
-  // primary attributes of all existing transactions (date, description, amount,
-  // total) and check the new transactions against that set. This will work best
+  // Check only transactions in the account being imported. This works best
   // if the "total" column has valid amounts, as that should definitely
   // determine the order of transactions on a bank statement.
   let filter: (t: Transaction) => boolean = () => true;
   if (transactionsImport.skipDuplicates) {
     const mapTransaction = (t: Transaction) => `${t.date}_${t.description}_${t.amount}_${t.total}`;
-    const bagOfTransactions = new Set(existingTransactions.map(mapTransaction));
+    // An unset account and the empty option in the import form both mean unassigned.
+    const account = transactionsImport.account || '';
+    const bagOfTransactions = new Set(existingTransactions
+      .filter(t => (t.account || '') === account)
+      .map(mapTransaction));
     filter = (t: Transaction) => !bagOfTransactions.has(mapTransaction(t));
   }
 
