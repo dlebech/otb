@@ -686,7 +686,11 @@ describe('Transaction grouping', () => {
 it('should create test data', () => {
   const state = reducers({}, actions.createTestData());
   expect(state.transactions.data.length).toBeGreaterThan(100);
-  expect(state.transactions.data[0].total).toBeGreaterThan(state.transactions.data[1].total);
+  // Amounts are random and salary rows raise the total, so check the running
+  // total itself rather than assuming it always decreases.
+  state.transactions.data.slice(1).forEach((transaction, i) => {
+    expect(transaction.total).toBe(state.transactions.data[i].total + transaction.amount);
+  });
   expect(state.transactions.data[0].account).toBeDefined();
 });
 
