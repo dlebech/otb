@@ -55,19 +55,17 @@ export default function Transactions() {
     // Create an ID -> transactions mapping for easier tooltip'ing.
     const transactionGroupsObj = Object.entries(state.transactions.groups || {})
       .reduce((obj: Record<string, DisplayTransactionGroup>, [groupId, group]: [string, TransactionGroup]) => {
-        obj[group.primaryId] = {
-          groupId,
-          linkedTransactions: group.linkedIds.map((id: string) => transactionsData[reverseTransactionLookup[id]])
-        };
-        group.linkedIds.forEach((id: string) => {
+        const existingIds = [group.primaryId, ...group.linkedIds]
+          .filter((id: string) => reverseTransactionLookup[id] !== undefined);
+        if (existingIds.length < 2) {
+          return obj;
+        }
+        existingIds.forEach((id: string) => {
           obj[id] = {
             groupId,
-            linkedTransactions: [
-              transactionsData[reverseTransactionLookup[group.primaryId]],
-              ...group.linkedIds
-                .filter((innerId: string) => innerId !== id)
-                .map((innerId: string) => transactionsData[reverseTransactionLookup[innerId]])
-            ]
+            linkedTransactions: existingIds
+              .filter((innerId: string) => innerId !== id)
+              .map((innerId: string) => transactionsData[reverseTransactionLookup[innerId]])
           };
         });
         return obj;

@@ -306,14 +306,43 @@ const transactionsReducer = (state = initialTransactions, action: AnyAction): Tr
           [indexToIgnore]: op
         }
       });
-    case actions.DELETE_TRANSACTION:
+    case actions.DELETE_TRANSACTION: {
       const indexToDelete = state.data.findIndex(c => c.id === action.transactionId);
       if (indexToDelete < 0) return state;
+
+      let nextGroups = state.groups;
+      if (state.groups) {
+        let groupsChanged = false;
+        const updatedGroups: Record<string, TransactionGroup> = {};
+        for (const [groupId, group] of Object.entries(state.groups)) {
+          if (group.primaryId !== action.transactionId && !group.linkedIds.includes(action.transactionId)) {
+            updatedGroups[groupId] = group;
+            continue;
+          }
+          groupsChanged = true;
+          const remainingIds = [group.primaryId, ...group.linkedIds].filter(
+            id => id !== action.transactionId
+          );
+          if (remainingIds.length >= 2) {
+            const nextGroupId = [...remainingIds].sort().join('_');
+            updatedGroups[nextGroupId] = {
+              primaryId: remainingIds[0],
+              linkedIds: remainingIds.slice(1)
+            };
+          }
+        }
+        if (groupsChanged) {
+          nextGroups = updatedGroups;
+        }
+      }
+
       return update(state, {
         data: {
           $splice: [[indexToDelete, 1]]
-        }
+        },
+        ...(nextGroups !== state.groups ? { groups: { $set: nextGroups } } : {})
       });
+    }
     case actions.GROUP_TRANSACTIONS:
       const transactionSet = new Set<string>(action.transactionIds);
       if (transactionSet.size < 2) return state;

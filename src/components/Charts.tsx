@@ -65,7 +65,7 @@ const getCurrencies = createSelector([_getAccounts], (accounts: Account[]) => {
 const getAccounts = createSelector([_getAccounts], (accounts: Account[]) => arrayToObjectLookup(accounts));
 const getCategories = createSelector([_getCategories], (categories: Category[]) => arrayToObjectLookup(categories));
 
-const _getTransactionsWithGrouping = createSelector(
+export const _getTransactionsWithGrouping = createSelector(
   [_getTransactions, _getTransactionGroups],
   (transactions: Transaction[], transactionGroups: { [key: string]: TransactionGroup } | undefined) => {
     if (!transactionGroups) return transactions;
@@ -87,12 +87,20 @@ const _getTransactionsWithGrouping = createSelector(
     // well for e.g. refunds
     Object.entries(transactionGroups)
       .forEach(([, group]: [string, TransactionGroup]) => {
-        const primaryTransactionIndex = reverseLookup[group.primaryId];
+        const existingIndices = [group.primaryId, ...group.linkedIds]
+          .map((id: string) => reverseLookup[id])
+          .filter((idx: number | undefined): idx is number => idx !== undefined);
+        if (existingIndices.length < 2) {
+          return;
+        }
+
+        const [primaryTransactionIndex, ...linkedIndices] = existingIndices;
         const primaryTransaction = transactionsData[primaryTransactionIndex];
 
-        const linkedTransactionAmounts = group.linkedIds.map((id: string) => {
-          transactionsToRemove.add(id); // Yay side effects :-)
-          return transactionsData[reverseLookup[id]].amount;
+        const linkedTransactionAmounts = linkedIndices.map((idx: number) => {
+          const tx = transactionsData[idx];
+          transactionsToRemove.add(tx.id); // Yay side effects :-)
+          return tx.amount;
         });
 
         const newTransaction = Object.assign({}, primaryTransaction, {
