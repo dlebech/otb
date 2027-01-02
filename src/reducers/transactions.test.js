@@ -681,6 +681,123 @@ describe('Transaction grouping', () => {
 
     expect(state.transactions.groups).toEqual({});
   });
+
+  describe('deleting a grouped transaction', () => {
+    it('removes a 2-transaction group when the primary transaction is deleted and allows re-grouping the survivor', () => {
+      const initial = {
+        transactions: {
+          version: 1,
+          data: [
+            { id: 'a', date: '2018-01-01', amount: -100 },
+            { id: 'b', date: '2018-01-02', amount: 40 },
+            { id: 'c', date: '2018-01-03', amount: 20 }
+          ],
+          groups: {
+            a_b: { primaryId: 'a', linkedIds: ['b'] }
+          }
+        }
+      };
+
+      const afterDelete = reducers(initial, actions.deleteTransaction('a'));
+      expect(afterDelete.transactions.data.map(t => t.id)).toEqual(['b', 'c']);
+      expect(afterDelete.transactions.groups).toEqual({});
+
+      const regrouped = reducers(afterDelete, actions.groupTransactions(['b', 'c']));
+      expect(regrouped.transactions.groups).toEqual({
+        b_c: { primaryId: 'b', linkedIds: ['c'] }
+      });
+    });
+
+    it('removes a 2-transaction group when the linked transaction is deleted', () => {
+      const initial = {
+        transactions: {
+          version: 1,
+          data: [
+            { id: 'a', date: '2018-01-01', amount: -100 },
+            { id: 'b', date: '2018-01-02', amount: 40 }
+          ],
+          groups: {
+            a_b: { primaryId: 'a', linkedIds: ['b'] }
+          }
+        }
+      };
+
+      const afterDelete = reducers(initial, actions.deleteTransaction('b'));
+      expect(afterDelete.transactions.data.map(t => t.id)).toEqual(['a']);
+      expect(afterDelete.transactions.groups).toEqual({});
+    });
+
+    it('promotes the next linked transaction and re-keys a 3-transaction group when primary is deleted', () => {
+      const initial = {
+        transactions: {
+          version: 1,
+          data: [
+            { id: 'a', date: '2018-01-01', amount: -100 },
+            { id: 'b', date: '2018-01-02', amount: 40 },
+            { id: 'c', date: '2018-01-03', amount: 20 },
+            { id: 'd', date: '2018-01-04', amount: 10 },
+            { id: 'e', date: '2018-01-05', amount: 5 }
+          ],
+          groups: {
+            a_b_c: { primaryId: 'a', linkedIds: ['b', 'c'] },
+            d_e: { primaryId: 'd', linkedIds: ['e'] }
+          }
+        }
+      };
+
+      const afterDelete = reducers(initial, actions.deleteTransaction('a'));
+      expect(afterDelete.transactions.groups).toEqual({
+        b_c: { primaryId: 'b', linkedIds: ['c'] },
+        d_e: { primaryId: 'd', linkedIds: ['e'] }
+      });
+
+      const ungrouped = reducers(afterDelete, actions.deleteTransactionGroup('b_c'));
+      expect(ungrouped.transactions.groups).toEqual({
+        d_e: { primaryId: 'd', linkedIds: ['e'] }
+      });
+    });
+
+    it('re-keys a 3-transaction group when a linked transaction is deleted', () => {
+      const initial = {
+        transactions: {
+          version: 1,
+          data: [
+            { id: 'a', date: '2018-01-01', amount: -100 },
+            { id: 'b', date: '2018-01-02', amount: 40 },
+            { id: 'c', date: '2018-01-03', amount: 20 }
+          ],
+          groups: {
+            a_b_c: { primaryId: 'a', linkedIds: ['b', 'c'] }
+          }
+        }
+      };
+
+      const afterDelete = reducers(initial, actions.deleteTransaction('b'));
+      expect(afterDelete.transactions.groups).toEqual({
+        a_c: { primaryId: 'a', linkedIds: ['c'] }
+      });
+    });
+
+    it('leaves groups unchanged when deleting an ungrouped transaction', () => {
+      const groups = {
+        a_b: { primaryId: 'a', linkedIds: ['b'] }
+      };
+      const initial = {
+        transactions: {
+          version: 1,
+          data: [
+            { id: 'a', date: '2018-01-01', amount: -100 },
+            { id: 'b', date: '2018-01-02', amount: 40 },
+            { id: 'c', date: '2018-01-03', amount: 20 }
+          ],
+          groups
+        }
+      };
+
+      const afterDelete = reducers(initial, actions.deleteTransaction('c'));
+      expect(afterDelete.transactions.groups).toBe(groups);
+    });
+  });
 });
 
 it('should create test data', () => {
